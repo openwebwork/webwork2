@@ -9,10 +9,8 @@ specific user/set information as well as problem information
 =cut
 
 use Exporter qw(import);
-use Mojo::File;
 
 use WeBWorK::Utils             qw(cryptPassword x);
-use WeBWorK::Utils::Files      qw(surePathToFile);
 use WeBWorK::Utils::Instructor qw(assignProblemsToAllSetUsers addProblemToSet);
 use WeBWorK::Utils::JITAR      qw(seq_to_jitar_id jitar_id_to_seq);
 use WeBWorK::Utils::Sets       qw(format_set_name_display);
@@ -91,8 +89,6 @@ use constant JITAR_SET_FIELD_ORDER => [qw(restrict_prob_progression email_instru
 # user, but are shown when editing for one user (although they still can't be edited).  That doesn't make sense.  The
 # previous fields that used it were also of type "hidden", and it turns out that type "hidden" and override "none"
 # really means don't use at all, and so listing them was pointless.
-
-use constant BLANKPROBLEM => 'newProblem.pg';
 
 # Use the x function to mark strings for localization.
 use constant FIELD_PROPERTIES => {
@@ -2056,19 +2052,6 @@ sub initialize ($c) {
 			my $targetProblemNumber = WeBWorK::Utils::max(@ids);
 
 			if ($newBlankProblems >= 1 && $newBlankProblems <= $MAX_NEW_PROBLEMS) {
-				# Make a copy of the blankProblem in the set directory.
-				my $newFilePath = "set$setID/" . BLANKPROBLEM;
-				eval {
-					Mojo::File->new($ce->{webworkFiles}{screenSnippets}{blankProblem})
-						->copy_to(surePathToFile($ce->{courseDirs}{templates}, $newFilePath));
-				};
-				$c->addbadmessage($c->maketext(
-					'Cannot write to file "~[TMPL~]/[_1]". Adding blank problems anyway. Note that the problems '
-						. 'will not render since the source file will be missing.',
-					$newFilePath
-				))
-					if $@;
-
 				my @problemRecords;
 				for my $newProb (1 .. $newBlankProblems) {
 					++$targetProblemNumber;
@@ -2077,15 +2060,15 @@ sub initialize ($c) {
 						addProblemToSet(
 							$db, $ce->{problemDefaults},
 							setName    => $setID,
-							sourceFile => $newFilePath,
+							sourceFile => '',
 							problemID  => $setRecord->assignment_type eq 'jitar'
 							? seq_to_jitar_id(($targetProblemNumber))
 							: $targetProblemNumber,
 						)
 					);
 					$c->addgoodmessage($c->maketext(
-						"Added [_1] to [_2] as problem [_3]",
-						$newFilePath, $setID, $targetProblemNumber
+						'Added a blank problem to [_1] as problem [_2].',
+						$setID, $targetProblemNumber
 					));
 				}
 				assignProblemsToAllSetUsers($db, @problemRecords);
