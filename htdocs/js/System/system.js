@@ -12,11 +12,21 @@
 		// Make masthead, content, and skip to main content link inert while the drawer is open.
 		let sidebarBackdrop = null;
 
+		// Store the state of the sidebar in localStorage so that it persists across page loads.
+		const storeSidebarState = () => {
+			const isHidden =
+				currentWidth <= threshold
+					? !navigation_element.classList.contains('toggle-width')
+					: navigation_element.classList.contains('toggle-width');
+			localStorage.setItem('WW.site-navigation-hidden', String(isHidden));
+		};
+
 		const handleEscapeKey = (e) => {
 			if (e.key !== 'Escape') return;
 			navigation_element.classList.remove('toggle-width');
 			content.classList.remove('toggle-width');
 			closeNarrowScreenDrawer();
+			storeSidebarState();
 			toggleButton?.focus();
 		};
 
@@ -45,6 +55,7 @@
 				navigation_element.classList.remove('toggle-width');
 				content.classList.remove('toggle-width');
 				closeNarrowScreenDrawer();
+				storeSidebarState();
 				toggleButton?.focus();
 			});
 		};
@@ -60,7 +71,13 @@
 			}
 		};
 
-		toggleButton?.addEventListener('click', toggleSidebar);
+		toggleButton?.addEventListener('click', () => {
+			toggleSidebar();
+			storeSidebarState();
+		});
+
+		// Restore the saved sidebar state on wider screens.
+		if (currentWidth > threshold && localStorage.getItem('WW.site-navigation-hidden') === 'true') toggleSidebar();
 
 		if (currentWidth <= threshold) navigation_element.classList.add('invisible');
 
