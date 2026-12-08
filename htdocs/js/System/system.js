@@ -78,12 +78,21 @@
 
 		// Restore the saved sidebar state on wider screens.
 		if (currentWidth > threshold && localStorage.getItem('WW.site-navigation-hidden') === 'true') {
-			navigation_element.classList.add('toggle-width');
+			navigation_element.classList.add('toggle-width', 'invisible');
 			content.classList.add('toggle-width');
 		}
 
 		if (currentWidth <= threshold) navigation_element.classList.add('invisible');
+
+		// Swap display:none for toggle-width while no-transition is still active
 		document.documentElement.classList.remove('site-navigation-initially-hidden');
+
+		// Wait for browser to paint the closed state before re-enabling transitions
+		requestAnimationFrame(() => {
+			requestAnimationFrame(() => {
+				document.documentElement.classList.remove('no-transition');
+			});
+		});
 
 		navigation_element.addEventListener('transitionend', () => {
 			if (

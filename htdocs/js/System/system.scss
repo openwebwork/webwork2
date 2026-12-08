@@ -129,10 +129,13 @@ $site-nav-width: 250px !default;
 	}
 }
 
-/* Site Navigation */
+/* Site Navigation for handling the sidebar staying closed. */
 html.site-navigation-initially-hidden #site-navigation {
-	visibility: hidden;
-	transition: none;
+	display: none !important;
+}
+html.no-transition #site-navigation,
+html.no-transition #content {
+	transition: none !important;
 }
 
 #site-navigation {
