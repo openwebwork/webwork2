@@ -77,9 +77,13 @@
 		});
 
 		// Restore the saved sidebar state on wider screens.
-		if (currentWidth > threshold && localStorage.getItem('WW.site-navigation-hidden') === 'true') toggleSidebar();
+		if (currentWidth > threshold && localStorage.getItem('WW.site-navigation-hidden') === 'true') {
+			navigation_element.classList.add('toggle-width');
+			content.classList.add('toggle-width');
+		}
 
 		if (currentWidth <= threshold) navigation_element.classList.add('invisible');
+		document.documentElement.classList.remove('site-navigation-initially-hidden');
 
 		navigation_element.addEventListener('transitionend', () => {
 			if (

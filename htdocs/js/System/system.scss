@@ -130,6 +130,11 @@ $site-nav-width: 250px !default;
 }
 
 /* Site Navigation */
+html.site-navigation-initially-hidden #site-navigation {
+	visibility: hidden;
+	transition: none;
+}
+
 #site-navigation {
 	position: fixed;
 	line-height: 1.2rem;

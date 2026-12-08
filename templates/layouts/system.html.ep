@@ -5,6 +5,11 @@
 	<head>
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, initial-scale=1.0">
+		<script>
+			if (window.innerWidth > 768 && localStorage.getItem('WW.site-navigation-hidden') === 'true') {
+				document.documentElement.classList.add('site-navigation-initially-hidden');
+			}
+		</script>
 		%
 		<link rel="icon" type="x-image/icon" href="<%= getAssetURL($ce, 'images/favicon.ico') %>">
 		%
