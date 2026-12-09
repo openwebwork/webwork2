@@ -129,7 +129,23 @@ $site-nav-width: 250px !default;
 	}
 }
 
-/* Site Navigation */
+/* Site Navigation for handling the sidebar staying closed. */
+
+html.site-navigation-initially-hidden #site-navigation {
+	display: none !important;
+}
+
+html.site-navigation-initially-hidden #content {
+	margin-left: 0 !important;
+	width: 100% !important;
+}
+
+html.no-transition #site-navigation,
+html.no-transition #site-navigation *,
+html.no-transition #content {
+	transition: none !important;
+}
+
 #site-navigation {
 	position: fixed;
 	line-height: 1.2rem;
