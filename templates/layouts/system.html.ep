@@ -5,25 +5,6 @@
 	<head>
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, initial-scale=1.0">
-		<script>
-			if (window.innerWidth > 768 && localStorage.getItem('WW.site-navigation-hidden') === 'true') {
-				document.documentElement.classList.add('site-navigation-initially-hidden', 'no-transition');
-			}
-		</script>
-		<style>
-			html.site-navigation-initially-hidden #site-navigation {
-				display: none !important;
-			}
-			html.site-navigation-initially-hidden #content {
-				margin-left: 0 !important;
-				width: 100% !important;
-			}
-			html.no-transition #site-navigation,
-			html.no-transition #site-navigation *,
-			html.no-transition #content {
-				transition: none !important;
-			}
-		</style>
 		%
 		<link rel="icon" type="x-image/icon" href="<%= getAssetURL($ce, 'images/favicon.ico') %>">
 		%
@@ -45,6 +26,7 @@
 		% # The color scheme JavaScript must be loaded early and not deferred
 		% # to prevent flickering as the color scheme is set.
 		<%= javascript getAssetURL($ce, 'js/System/color-scheme.js') =%>
+		<%= javascript getAssetURL($ce, 'js/System/sidebar.js') =%>
 		<%= javascript getAssetURL($ce, 'js/MathJaxConfig/mathjax-config.js'), defer => undef =%>
 		<%= javascript getAssetURL($ce, 'node_modules/mathjax/tex-svg.js'), defer => undef =%>
 		<%= javascript getAssetURL($ce, 'node_modules/jquery/dist/jquery.min.js') %>

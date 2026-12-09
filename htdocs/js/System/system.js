@@ -14,11 +14,11 @@
 
 		// Store the state of the sidebar in localStorage so that it persists across page loads.
 		const storeSidebarState = () => {
-			const isHidden =
-				currentWidth <= threshold
-					? !navigation_element.classList.contains('toggle-width')
-					: navigation_element.classList.contains('toggle-width');
-			localStorage.setItem('WW.site-navigation-hidden', String(isHidden));
+			if (currentWidth <= threshold) return;
+			localStorage.setItem(
+				'WW.site-navigation-hidden',
+				String(navigation_element.classList.contains('toggle-width'))
+			);
 		};
 
 		const handleEscapeKey = (e) => {
