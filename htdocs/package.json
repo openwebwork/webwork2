@@ -29,7 +29,7 @@
 	"devDependencies": {
 		"autoprefixer": "^10.5.4",
 		"chokidar": "^5.0.0",
-		"cssnano": "^8.0.2",
+		"cssnano": "^10.1.1",
 		"postcss": "^8.5.25",
 		"prettier": "^3.9.6",
 		"rtlcss": "^4.3.0",
