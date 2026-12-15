@@ -34,7 +34,7 @@
 		"prettier": "^3.9.6",
 		"rtlcss": "^4.3.0",
 		"sass": "^1.102.0",
-		"terser": "^5.49.0",
+		"terser": "^5.51.4",
 		"yargs": "^18.1.0"
 	},
 	"browserslist": [
