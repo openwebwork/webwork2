@@ -592,6 +592,14 @@
 	};
 	window.addEventListener('resize', adjustIFrameHeight);
 
+	const autoOpenHintsSolutionsCheckbox = document.getElementById('action_view_autoOpenHintsSolutions_id');
+	if (autoOpenHintsSolutionsCheckbox) {
+		autoOpenHintsSolutionsCheckbox.checked = localStorage.getItem('WW.pgedit.autoOpenHintsSolutions') === 'true';
+		autoOpenHintsSolutionsCheckbox.addEventListener('change', () => {
+			localStorage.setItem('WW.pgedit.autoOpenHintsSolutions', autoOpenHintsSolutionsCheckbox.checked);
+		});
+	}
+
 	// When one of the problem form submit buttons is clicked, set the source for the problem in the
 	// hidden problemSource input to the current contents of the CodeMirror editor so that changes
 	// are immediate.
@@ -620,6 +628,15 @@
 
 				saveTempFile();
 			});
+		}
+
+		// Open the hints and solutions accordions if the autoOpenHintsSolutions checkbox is checked.
+		if (autoOpenHintsSolutionsCheckbox?.checked) {
+			for (const accordion of iframe.contentDocument.querySelectorAll('.hint.accordion, .solution.accordion')) {
+				const collapse = accordion.querySelector('.accordion-collapse.collapse');
+				if (collapse)
+					iframe.contentWindow.bootstrap.Collapse.getOrCreateInstance(collapse, { toggle: false }).show();
+			}
 		}
 
 		adjustIFrameHeight();
