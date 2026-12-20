@@ -496,21 +496,6 @@ sub MakeArchive ($c) {
 	}
 }
 
-# Verify that symbolic links resolve, on the real filesystem, to locations inside the course directory, and remove any
-# that do not. This must be done after the links have already been created, since `realpath` only works in that case. A
-# broken link cannot be resolved with `realpath`, and so cannot be verified to point inside the course directory. It is
-# removed just like a link that is known to point outside of the course directory. Returns the names of the links that
-# are removed.
-sub prune_unsafe_links ($c, @links) {
-	my @unsafe;
-	for (@links) {
-		next if -e $_->[1]->to_string && path_is_subdir($_->[1]->realpath->to_string, $c->{courseRoot});
-		push(@unsafe, $_->[0]);
-		unlink($_->[1]->to_string);
-	}
-	return @unsafe;
-}
-
 # Unpack a gzipped tar archive
 sub UnpackArchive ($c) {
 	my $archive = $c->getFile('unpack');
@@ -526,7 +511,7 @@ sub UnpackArchive ($c) {
 sub unpack_archive ($c, $archive) {
 	my $dir = Mojo::File->new($c->{courseRoot}, $c->{pwd});
 
-	my (@members, @existing_files, @outside_files, @forbidden_files, @unsafe_links);
+	my (@members, @existing_files, @outside_files, @forbidden_files, @skipped_links);
 	my $num_extracted = 0;
 
 	if ($archive =~ m/\.zip$/) {
@@ -541,12 +526,13 @@ sub unpack_archive ($c, $archive) {
 			$c->addbadmessage($error);
 		});
 
-		# Symbolic links are extracted regardless of their target, and any
-		# links that point outside the course directory are pruned afterward.
-		my @created_links;
-
 		@members = $zip->members;
 		for (@members) {
+			if ($_->isSymbolicLink) {
+				push(@skipped_links, $_->fileName);
+				next;
+			}
+
 			my $out_file = $dir->child($_->fileName);
 			if (!path_is_subdir($out_file, $dir)) {
 				push(@outside_files, $_->fileName);
@@ -566,18 +552,10 @@ sub unpack_archive ($c, $archive) {
 				next;
 			}
 
-			if ($zip->extractMember($_ => $out_file->to_string) == AZ_OK) {
-				++$num_extracted;
-				push(@created_links, [ $_->fileName, $out_file ]) if $_->isSymbolicLink;
-			}
+			++$num_extracted if $zip->extractMember($_ => $out_file->to_string) == AZ_OK;
 		}
 
 		Archive::Zip::setErrorHandler();
-
-		if (my @unsafe = $c->prune_unsafe_links(@created_links)) {
-			push(@unsafe_links, @unsafe);
-			$num_extracted -= @unsafe;
-		}
 	} elsif ($archive =~ m/\.(tar(\.gz)?|tgz)$/) {
 		local $Archive::Tar::WARN = 0;
 
@@ -589,12 +567,14 @@ sub unpack_archive ($c, $archive) {
 
 		$tar->setcwd($dir->to_string);
 
-		# Symbolic links are extracted regardless of their target, and any
-		# links that point outside the course directory are pruned afterward.
-		my @created_links;
-
 		@members = $tar->list_files;
 		for (@members) {
+			my ($member) = $tar->get_files($_);
+			if ($member && ($member->is_symlink || $member->is_hardlink)) {
+				push(@skipped_links, $_);
+				next;
+			}
+
 			my $out_file = $dir->child($_);
 			if (!path_is_subdir($out_file->to_string, $dir->to_string)) {
 				push(@outside_files, $_);
@@ -614,24 +594,11 @@ sub unpack_archive ($c, $archive) {
 				next;
 			}
 
-			my ($member) = $tar->get_files($_);
-			if ($member && $member->is_symlink) {
-				# Secure extract mode refuses to extract links. So recreate them directly.
-				unless (symlink($member->linkname, $out_file->to_string)) {
-					$c->addbadmessage($c->maketext(q{Unable to extract "[_1]": [_2]}, $_, $!));
-					next;
-				}
-				push(@created_links, [ $_, $out_file ]);
-			} elsif (!$tar->extract_file($_)) {
+			if (!$tar->extract_file($_)) {
 				$c->addbadmessage($tar->error);
 				next;
 			}
 			++$num_extracted;
-		}
-
-		if (my @unsafe = $c->prune_unsafe_links(@created_links)) {
-			push(@unsafe_links, @unsafe);
-			$num_extracted -= @unsafe;
 		}
 	} else {
 		$c->addbadmessage($c->maketext('Unsupported archive type in file "[_1]"', $archive));
@@ -666,17 +633,17 @@ sub unpack_archive ($c, $archive) {
 		);
 	}
 
-	if (@unsafe_links) {
+	if (@skipped_links) {
 		$c->addbadmessage(
 			$c->tag(
 				'p',
 				$c->maketext(
-					'The following [plural,_1,symbolic link] in the archive [plural,_1,points,point] outside the '
-						. 'course directory or [plural,_1,is,are] broken, and [plural,_1,was,were] not created.',
-					scalar(@unsafe_links),
+					'The following symbolic or hard [plural,_1,link was,links were] found in the archive. '
+						. 'Links cannot be extracted, and so [plural,_1,it was,they were] skipped.',
+					scalar(@skipped_links),
 				)
 				)
-				. $c->tag('div', $c->tag('ul', $c->c((map { $c->tag('li', $_) } @unsafe_links))->join('')))
+				. $c->tag('div', $c->tag('ul', $c->c((map { $c->tag('li', $_) } @skipped_links))->join('')))
 		);
 	}
 
