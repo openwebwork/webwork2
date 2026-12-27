@@ -244,7 +244,7 @@ sub renderPG ($c, $effectiveUser, $set, $problem, $psvn, $formFields, $translati
 		my $ret = {
 			body_text => $pg->{body_text},
 			head_text => $pg->{head_text},
-			answers   => unbless($pg->{answers}),
+			answers   => $pg->{answers},
 			errors    => $pg->{errors},
 			warnings  => $pg->{warnings},
 			result    => $pg->{result},
@@ -253,12 +253,12 @@ sub renderPG ($c, $effectiveUser, $set, $problem, $psvn, $formFields, $translati
 		};
 
 		if (ref($pg->{pgcore}) eq 'PGcore') {
-			$ret->{warning_messages} = $pg->{pgcore}->get_warning_messages();
-			$ret->{debug_messages}   = $pg->{pgcore}->get_debug_messages();
+			$ret->{warning_messages} = $pg->{pgcore}{WARNING_messages};
+			$ret->{debug_messages}   = $pg->{pgcore}{DEBUG_messages};
 			$ret->{PG_ANSWERS_HASH}  = {
 				map {
 					$_ => {
-						response_obj => unbless($pg->{pgcore}{PG_ANSWERS_HASH}{$_}->response_obj),
+						response_obj => $pg->{pgcore}{PG_ANSWERS_HASH}{$_}{response},
 						rh_ans       => $pg->{pgcore}{PG_ANSWERS_HASH}{$_}{ans_eval}{rh_ans}
 					}
 					}
@@ -274,7 +274,8 @@ sub renderPG ($c, $effectiveUser, $set, $problem, $psvn, $formFields, $translati
 		}
 
 		$pg->free;
-		return $ret;
+
+		return unbless($ret);
 	})->catch(sub ($err) {
 		return { body_text => '', answers => {}, render_fail => 1, flags => { error_flag => 1 }, errors => $err };
 	});
