@@ -34,5 +34,14 @@
 					class => 'form-select form-select-sm d-inline w-auto' =%>
 			</div>
 		</div>
+		<div class="form-check mb-2">
+			<%= check_box
+				'action.view.autoOpenHintsSolutions' => 1,
+				id                                   => 'action_view_autoOpenHintsSolutions_id',
+				class                                => 'form-check-input' =%>
+			<%= label_for
+				action_view_autoOpenHintsSolutions_id => maketext('Automatically Open Hints/Solutions'),
+				class                                 => 'form-check-label' =%>
+		</div>
 	% }
 </div>
