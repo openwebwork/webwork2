@@ -28,15 +28,15 @@
 	},
 	"devDependencies": {
 		"@openwebwork/prettier-plugin-mojolicious-html-template": "^0.0.4",
-		"autoprefixer": "^10.7.0",
-		"chokidar": "^6.0.0",
-		"cssnano": "^9.9.0",
-		"postcss": "^8.5.33",
-		"prettier": "^3.10.1",
-		"rtlcss": "^4.3.0",
-		"sass": "^1.108.2",
+		"autoprefixer": "^10.7.1",
+		"chokidar": "^6.0.1",
+		"cssnano": "^10.1.1",
+		"postcss": "^8.5.35",
+		"prettier": "^3.10.3",
+		"rtlcss": "^4.4.0",
+		"sass": "^1.109.0",
 		"terser": "^5.51.4",
-		"yargs": "^18.2.0"
+		"yargs": "^18.2.1"
 	},
 	"browserslist": [
 		"last 10 Chrome versions",
