@@ -150,7 +150,7 @@ sub ParentDir ($c) {
 
 # Move to the parent directory
 sub Go ($c) {
-	$c->{pwd} = $c->param('directory');
+	$c->{pwd} = $c->checkPWD($c->param('directory')) || HOME;
 	return $c->Refresh;
 }
 
