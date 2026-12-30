@@ -24,6 +24,10 @@ sub verify {
 	my $self = shift;
 	my $c    = $self->{c};
 
+	# Refuse a test submission that is not in the body parameters.  The GatewayQuiz module also accepts submitAnswers
+	# from the URL, and so would grade the test when only authorization to continue it had been checked here.
+	return 0 if $c->param('submitAnswers') && !$c->req->body_params->param('submitAnswers');
+
 	# At this point the usual authentication has already occurred and the user has been verified.  Note that this
 	# checks the permissions of the real user, not the effective user, since it is the real user who is attempting
 	# to access the proctored test (e.g., an instructor acting as a student, or a student grading their own test).
