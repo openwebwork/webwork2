@@ -1,14 +1,42 @@
 <div>
-	<div class="row mb-2">
-		<%= label_for
-			import_select_source => maketext('Import users from what file?'),
-			class                => 'col-form-label col-form-label-sm col-sm-auto' =%>
+	% if (@$CSVList) {
+		<div class="form-check mb-2">
+			<%= check_box
+				'action.import.use_templates_file' => 1,
+				id                                 => 'import_use_templates_file',
+				class                              => 'form-check-input' =%>
+			<%= label_for
+				import_use_templates_file => maketext('Use a file from the templates folder instead of uploading'),
+				class                     => 'form-check-label' =%>
+		</div>
+		<div id="import_source_elements" class="row mb-2">
+			<%= label_for
+				import_select_source => maketext('Import users from what file in the templates folder?'),
+				class                => 'col-form-label col-form-label-sm col-sm-auto' =%>
+			<div class="col-auto">
+				<%= select_field
+					'action.import.source' => $CSVList,
+					id                     => 'import_select_source',
+					class                  => 'form-select form-select-sm',
+					dir                    => 'ltr' =%>
+			</div>
+		</div>
+	% }
+	<div id="import_upload_elements" class="row mb-2">
+		<%= label_for 'import_upload', class => 'col-form-label col-form-label-sm col-sm-auto', begin =%>
+			<%= maketext('Import users from what .lst, .csv, or .txt file?') %><span class="required-field">*</span>
+		<% end =%>
 		<div class="col-auto">
-			<%= select_field
-				'action.import.source' => $CSVList,
-				id                     => 'import_select_source',
-				class                  => 'form-select form-select-sm',
-				dir                    => 'ltr' =%>
+			<%= file_field 'action.import.upload',
+				id              => 'import_upload',
+				'aria-required' => 'true',
+				class           => 'form-control form-control-sm',
+				accept          => '.lst,.csv,.txt' =%>
+		</div>
+		<div>
+			<div id="import_file_err_msg" role="alert" class="alert alert-danger p-1 mt-2 mb-0 d-inline-flex d-none">
+				<%= maketext('Please choose a .lst, .csv, or .txt file to upload.') %>
+			</div>
 		</div>
 	</div>
 	<div class="row mb-2">

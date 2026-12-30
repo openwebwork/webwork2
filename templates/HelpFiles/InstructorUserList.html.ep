@@ -61,12 +61,13 @@
 
 	<dt><%= maketext('Add many students to a course from a class list.') %></dt>
 	<dd>
-		<%== maketext('This is most easily done by importing a class list. The class list can be uploaded from '
-				. 'your workstation to the server using the File Manager page. The class list must be a file '
-				. 'ending in .lst and must have a specific <a href="https://wiki.openwebwork.org/wiki/Classlist_Files'
-				. '#Format_of_classlist_files">format</a>. Once the file has been uploaded to the server the file '
-				. 'will appear in the import action pop-up list (5th action). demoCourse.lst is available for most '
-				. 'courses and adds the "practice users" which activate guest logins to the class list.') =%>
+		<%== maketext('This is most easily done by importing a class list. Select the import tab, '
+				. 'choose the class list file on your computer, and click "Import". The class list must be a file '
+				. 'ending in .lst, .csv, or .txt and must have a specific '
+				. '<a href="https://wiki.openwebwork.org/wiki/Classlist_Files#Format_of_classlist_files">format</a>. '
+				. 'Files ending in .lst that are already in the templates folder can also be imported by checking the '
+				. 'option to use one. demoCourse.lst is available for most courses and adds the "practice users" which '
+				. 'activate guest logins to the class list.') =%>
 	</dd>
 
 	<dt><%= maketext('Add a TA or an instructor (change permission level of user)') %></dt>

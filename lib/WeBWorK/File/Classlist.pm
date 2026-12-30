@@ -30,12 +30,14 @@ sub parse_classlist ($file) {
 
 	while (my $line = <$fh>) {
 		chomp $line;
-		next if $line     =~ /^#/;
-		next unless $line =~ /\S/;
 
 		# Remove a byte order mark from the beginning of the file if present.  Excel inserts this on some systems, and
 		# the presence of this multibyte character causes a classlist import to fail.
 		$line =~ s/^\x{FEFF}//;
+
+		# Skip comments and empty rows (which may contain only commas).
+		next if $line     =~ /^#/;
+		next unless $line =~ /[^\s,]/;
 
 		$line =~ s/^\s*|\s*$//g;
 

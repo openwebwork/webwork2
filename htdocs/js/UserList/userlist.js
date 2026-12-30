@@ -11,6 +11,19 @@
 		toggle_filter_elements();
 	}
 
+	// Show either the file upload input or the list of files in the templates folder.
+	const import_upload = document.getElementById('import_upload');
+	const import_use_templates_file = document.getElementById('import_use_templates_file');
+	if (import_use_templates_file) {
+		const toggle_import_elements = () => {
+			const use_templates_file = import_use_templates_file.checked;
+			document.getElementById('import_upload_elements').style.display = use_templates_file ? 'none' : '';
+			document.getElementById('import_source_elements').style.display = use_templates_file ? '' : 'none';
+		};
+		import_use_templates_file.addEventListener('change', toggle_import_elements);
+		toggle_import_elements();
+	}
+
 	// Show only the relevant export inputs.
 	const export_select_target = document.getElementById('export_select_target');
 	const export_save_to_templates = document.getElementById('export_save_to_templates');
@@ -165,6 +178,12 @@
 				e.preventDefault();
 				e.stopPropagation();
 				show_errors(['select_user_err_msg'], [action_select]);
+			}
+		} else if (action === 'import') {
+			if (!import_use_templates_file?.checked && !/\.(lst|csv|txt)$/i.test(import_upload.value)) {
+				e.preventDefault();
+				e.stopPropagation();
+				show_errors(['import_file_err_msg'], [import_upload]);
 			}
 		} else if (action == 'export') {
 			if (export_select_scope.value === 'selected' && !is_user_selected()) {
