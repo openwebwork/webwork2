@@ -11,17 +11,25 @@
 		toggle_filter_elements();
 	}
 
+	// Show only the relevant export inputs.
 	const export_select_target = document.getElementById('export_select_target');
+	const export_save_to_templates = document.getElementById('export_save_to_templates');
+	const is_new_export_file = () => !export_save_to_templates.checked || export_select_target.value === 'new';
 	if (export_select_target) {
 		const classlist_add_export_elements = () => {
+			document.getElementById('export_target_elements').style.display = export_save_to_templates.checked
+				? ''
+				: 'none';
+
 			const export_elements = document.getElementById('export_elements');
 			if (!export_elements) return;
 
-			if (export_select_target.value === 'new') export_elements.style.display = 'block';
+			if (is_new_export_file()) export_elements.style.display = 'block';
 			else export_elements.style.display = 'none';
 		};
 
 		export_select_target.addEventListener('change', classlist_add_export_elements);
+		export_save_to_templates.addEventListener('change', classlist_add_export_elements);
 		classlist_add_export_elements();
 	}
 
@@ -163,7 +171,7 @@
 				e.preventDefault();
 				e.stopPropagation();
 				show_errors(['select_user_err_msg'], [export_select_scope]);
-			} else if (export_select_target?.value === 'new' && /\//.test(export_filename.value)) {
+			} else if (is_new_export_file() && /\//.test(export_filename.value)) {
 				e.preventDefault();
 				e.stopPropagation();
 				show_errors(['export_file_err_msg'], [export_filename, export_select_target]);

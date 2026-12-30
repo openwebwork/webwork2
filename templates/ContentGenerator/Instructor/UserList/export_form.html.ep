@@ -13,7 +13,16 @@
 				class => 'form-select form-select-sm' =%>
 		</div>
 	</div>
-	<div class="row mb-2">
+	<div class="form-check mb-2">
+		<%= check_box
+			'action.export.save_to_templates' => 1,
+			id                                => 'export_save_to_templates',
+			class                             => 'form-check-input' =%>
+		<%= label_for
+			export_save_to_templates => maketext('Save to the templates folder instead of downloading'),
+			class                    => 'form-check-label' =%>
+	</div>
+	<div id="export_target_elements" class="row mb-2">
 		<%= label_for
 			export_select_target => maketext('Export to what kind of file?'),
 			class                => 'col-form-label col-form-label-sm col-sm-auto' =%>

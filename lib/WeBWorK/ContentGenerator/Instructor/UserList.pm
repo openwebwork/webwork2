@@ -40,12 +40,14 @@ Export users:
 		- visible
 		- selected
 	- to:
+		- download: [ filename ]
 		- existing file on server (overwrite): [ list of files ]
 		- new file on server (create): [ filename ]
 
 =cut
 
-use Mojo::File;
+use Mojo::File qw(tempfile);
+use Mojo::Util qw(encode);
 
 use WeBWorK::File::Classlist qw(parse_classlist write_classlist);
 use WeBWorK::Utils           qw(cryptPassword isValidEmailAddress x);
@@ -494,7 +496,8 @@ sub export_handler ($c) {
 	my $dir = $ce->{courseDirs}{templates};
 
 	my $scope  = $c->param('action.export.scope');
-	my $target = $c->param('action.export.target');
+	my $save   = $c->param('action.export.save_to_templates');
+	my $target = $save ? $c->param('action.export.target') : 'new';
 	my $new    = $c->param('action.export.new') // '';
 
 	my @userIDsToExport = $scope eq 'all' ? @{ $c->{allUserIDs} } : keys %{ $c->{selectedUserIDs} };
@@ -508,6 +511,16 @@ sub export_handler ($c) {
 	my $fileName = $target eq 'new' ? $new : $target;
 	$fileName .= '.lst' unless $fileName =~ m/\.lst$/;
 
+	return (0, $c->maketext('Please input a file name to export to that does not contain forward slashes.'))
+		if $fileName =~ m|/|;
+
+	unless ($save) {
+		my $file = tempfile;
+		$c->exportUsersToCSV($file, @userIDsToExport);
+		$c->reply_with_file('text/plain', $file, encode('UTF-8', $fileName =~ s/["\\[:cntrl:]]/_/gr));
+		return (1, '');
+	}
+
 	# Don't overwrite an existing file unless it was explicitly selected as the target.
 	if ($target eq 'new' && -e "$ce->{courseDirs}{templates}/$fileName") {
 		$c->addbadmessage($c->maketext('The file [_1] already exists and was not overwritten.', "$dir/$fileName"));
@@ -516,7 +529,7 @@ sub export_handler ($c) {
 		$fileName = $baseName . '_' . $index++ . '.lst' while -e "$ce->{courseDirs}{templates}/$fileName";
 	}
 
-	$c->exportUsersToCSV($fileName, @userIDsToExport);
+	$c->exportUsersToCSV("$ce->{courseDirs}{templates}/$fileName", @userIDsToExport);
 
 	return (1, $c->maketext('[_1] [plural,_1,user] exported to file [_2]', scalar @userIDsToExport, "$dir/$fileName"));
 }
@@ -833,11 +846,8 @@ sub importUsersFromCSV ($c, $fileName, $replaceExisting, $fallbackPasswordSource
 	return \@usersToUpdate, \@usersToInsert, \@skipped;
 }
 
-sub exportUsersToCSV ($c, $fileName, @userIDsToExport) {
-	my $ce = $c->ce;
+sub exportUsersToCSV ($c, $filePath, @userIDsToExport) {
 	my $db = $c->db;
-
-	die $c->maketext(q{illegal character in input: '/'}) if $fileName =~ m|/|;
 
 	my @records;
 
@@ -856,7 +866,7 @@ sub exportUsersToCSV ($c, $fileName, @userIDsToExport) {
 		push @records, \%record;
 	}
 
-	write_classlist("$ce->{courseDirs}{templates}/$fileName", @records);
+	write_classlist($filePath, @records);
 
 	return;
 }
