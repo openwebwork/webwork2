@@ -495,21 +495,19 @@ sub export_handler ($c) {
 
 	my $scope  = $c->param('action.export.scope');
 	my $target = $c->param('action.export.target');
-	my $new    = $c->param('action.export.new');
+	my $new    = $c->param('action.export.new') // '';
+
+	my @userIDsToExport = $scope eq 'all' ? @{ $c->{allUserIDs} } : keys %{ $c->{selectedUserIDs} };
+
+	# Default to the user ID for a single selected user, or the course name otherwise.
+	$new = $scope ne 'all' && @userIDsToExport == 1 ? $userIDsToExport[0] : $ce->{courseName} unless $new =~ /\S/;
 
 	#get name of templates directory as it appears in file manager
 	$dir =~ s|.*/||;
 
-	my $fileName;
-	if ($target eq 'new') {
-		$fileName = $new;
-	} else {
-		$fileName = $target;
-	}
-
+	my $fileName = $target eq 'new' ? $new : $target;
 	$fileName .= '.lst' unless $fileName =~ m/\.lst$/;
 
-	my @userIDsToExport = $scope eq 'all' ? @{ $c->{allUserIDs} } : keys %{ $c->{selectedUserIDs} };
 	$c->exportUsersToCSV($fileName, @userIDsToExport);
 
 	return (1, $c->maketext('[_1] [plural,_1,user] exported to file [_2]', scalar @userIDsToExport, "$dir/$fileName"));

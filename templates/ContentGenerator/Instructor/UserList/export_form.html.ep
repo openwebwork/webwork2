@@ -25,18 +25,23 @@
 		</div>
 	</div>
 	<div id="export_elements" class="row mb-2">
-		<%= label_for 'export_filename', class => 'col-form-label col-form-label-sm col-sm-auto', begin =%>
-			<%= maketext('Filename') %><span class="required-field">*</span>
-		<% end =%>
+		<%= label_for
+			export_filename => maketext('Filename'),
+			class           => 'col-form-label col-form-label-sm col-sm-auto' =%>
 		<div class="col-auto d-inline-flex">
 			<div class="input-group input-group-sm">
 				<%= text_field
 					'action.export.new' => '',
 					id                  => 'export_filename',
-					'aria-required'     => 'true',
+					data                => { course_name => $ce->{courseName} },
+					'aria-describedby'  => 'export_filename_help',
 					class               => 'form-control form-control-sm' =%>
 				<span class="input-group-text font-monospace">.lst</span>
 			</div>
+		</div>
+		<div id="export_filename_help" class="form-text">
+			<%= maketext('If left blank, the login name is used for a single selected user, '
+					. 'and the course name is used otherwise.') =%>
 		</div>
 	</div>
 	<div id="export_file_err_msg" role="alert" class="alert alert-danger p-1 d-inline-flex d-none">

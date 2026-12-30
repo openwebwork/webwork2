@@ -25,6 +25,22 @@
 		classlist_add_export_elements();
 	}
 
+	// Show the default export file name as the placeholder of the file name input.
+	const export_filename = document.getElementById('export_filename');
+	const export_select_scope = document.getElementById('export_select_scope');
+	if (export_filename && export_select_scope) {
+		const update_default_filename = () => {
+			const selected = document.querySelectorAll('input[name="selected_users"]:checked');
+			if (export_select_scope.value === 'selected' && selected.length < 2)
+				export_filename.placeholder = selected[0]?.value ?? '';
+			else export_filename.placeholder = export_filename.dataset.courseName;
+		};
+
+		export_select_scope.addEventListener('change', update_default_filename);
+		document.getElementById('classlist-table')?.addEventListener('change', update_default_filename);
+		update_default_filename();
+	}
+
 	// Action form validation.
 	// Store event listeners so they can be removed.
 	const event_listeners = {};
@@ -143,17 +159,11 @@
 				show_errors(['select_user_err_msg'], [action_select]);
 			}
 		} else if (action == 'export') {
-			const export_filename = document.getElementById('export_filename');
-			const export_select = document.getElementById('export_select_scope');
-			const export_select_target = document.getElementById('export_select_target');
-			if (export_select.value === 'selected' && !is_user_selected()) {
+			if (export_select_scope.value === 'selected' && !is_user_selected()) {
 				e.preventDefault();
 				e.stopPropagation();
-				show_errors(['select_user_err_msg'], [export_select]);
-			} else if (
-				export_select_target?.value === 'new' &&
-				(export_filename.value === '' || /\//.test(export_filename.value))
-			) {
+				show_errors(['select_user_err_msg'], [export_select_scope]);
+			} else if (export_select_target?.value === 'new' && /\//.test(export_filename.value)) {
 				e.preventDefault();
 				e.stopPropagation();
 				show_errors(['export_file_err_msg'], [export_filename, export_select_target]);
