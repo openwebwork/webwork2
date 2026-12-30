@@ -26,6 +26,7 @@
 		% # The color scheme JavaScript must be loaded early and not deferred
 		% # to prevent flickering as the color scheme is set.
 		<%= javascript getAssetURL($ce, 'js/System/color-scheme.js') =%>
+		<%= javascript getAssetURL($ce, 'js/System/sidebar.js') =%>
 		<%= javascript getAssetURL($ce, 'js/MathJaxConfig/mathjax-config.js'), defer => undef =%>
 		<%= javascript getAssetURL($ce, 'node_modules/mathjax/tex-svg.js'), defer => undef =%>
 		<%= javascript getAssetURL($ce, 'node_modules/jquery/dist/jquery.min.js') %>
