@@ -11,18 +11,55 @@
 		toggle_filter_elements();
 	}
 
+	// Show either the file upload input or the list of files in the templates folder.
+	const import_upload = document.getElementById('import_upload');
+	const import_use_templates_file = document.getElementById('import_use_templates_file');
+	if (import_use_templates_file) {
+		const toggle_import_elements = () => {
+			const use_templates_file = import_use_templates_file.checked;
+			document.getElementById('import_upload_elements').style.display = use_templates_file ? 'none' : '';
+			document.getElementById('import_source_elements').style.display = use_templates_file ? '' : 'none';
+		};
+		import_use_templates_file.addEventListener('change', toggle_import_elements);
+		toggle_import_elements();
+	}
+
+	// Show only the relevant export inputs.
 	const export_select_target = document.getElementById('export_select_target');
+	const export_save_to_templates = document.getElementById('export_save_to_templates');
+	const is_new_export_file = () => !export_save_to_templates.checked || export_select_target.value === 'new';
 	if (export_select_target) {
 		const classlist_add_export_elements = () => {
+			document.getElementById('export_target_elements').style.display = export_save_to_templates.checked
+				? ''
+				: 'none';
+
 			const export_elements = document.getElementById('export_elements');
 			if (!export_elements) return;
 
-			if (export_select_target.value === 'new') export_elements.style.display = 'block';
+			if (is_new_export_file()) export_elements.style.display = 'block';
 			else export_elements.style.display = 'none';
 		};
 
 		export_select_target.addEventListener('change', classlist_add_export_elements);
+		export_save_to_templates.addEventListener('change', classlist_add_export_elements);
 		classlist_add_export_elements();
+	}
+
+	// Show the default export file name as the placeholder of the file name input.
+	const export_filename = document.getElementById('export_filename');
+	const export_select_scope = document.getElementById('export_select_scope');
+	if (export_filename && export_select_scope) {
+		const update_default_filename = () => {
+			const selected = document.querySelectorAll('input[name="selected_users"]:checked');
+			if (export_select_scope.value === 'selected' && selected.length < 2)
+				export_filename.placeholder = selected[0]?.value ?? '';
+			else export_filename.placeholder = export_filename.dataset.courseName;
+		};
+
+		export_select_scope.addEventListener('change', update_default_filename);
+		document.getElementById('classlist-table')?.addEventListener('change', update_default_filename);
+		update_default_filename();
 	}
 
 	// Action form validation.
@@ -142,18 +179,18 @@
 				e.stopPropagation();
 				show_errors(['select_user_err_msg'], [action_select]);
 			}
-		} else if (action == 'export') {
-			const export_filename = document.getElementById('export_filename');
-			const export_select = document.getElementById('export_select_scope');
-			const export_select_target = document.getElementById('export_select_target');
-			if (export_select.value === 'selected' && !is_user_selected()) {
+		} else if (action === 'import') {
+			if (!import_use_templates_file?.checked && !/\.(lst|csv|txt)$/i.test(import_upload.value)) {
 				e.preventDefault();
 				e.stopPropagation();
-				show_errors(['select_user_err_msg'], [export_select]);
-			} else if (
-				export_select_target?.value === 'new' &&
-				(export_filename.value === '' || /\//.test(export_filename.value))
-			) {
+				show_errors(['import_file_err_msg'], [import_upload]);
+			}
+		} else if (action == 'export') {
+			if (export_select_scope.value === 'selected' && !is_user_selected()) {
+				e.preventDefault();
+				e.stopPropagation();
+				show_errors(['select_user_err_msg'], [export_select_scope]);
+			} else if (is_new_export_file() && /\//.test(export_filename.value)) {
 				e.preventDefault();
 				e.stopPropagation();
 				show_errors(['export_file_err_msg'], [export_filename, export_select_target]);

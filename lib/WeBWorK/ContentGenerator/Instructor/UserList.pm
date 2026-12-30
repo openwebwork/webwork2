@@ -40,15 +40,18 @@ Export users:
 		- visible
 		- selected
 	- to:
+		- download: [ filename ]
 		- existing file on server (overwrite): [ list of files ]
 		- new file on server (create): [ filename ]
 
 =cut
 
-use Mojo::File;
+use Mojo::File qw(tempfile);
+use Mojo::Util qw(decode encode xml_escape);
 
 use WeBWorK::File::Classlist qw(parse_classlist write_classlist);
 use WeBWorK::Utils           qw(cryptPassword isValidEmailAddress x);
+use WeBWorK::Upload;
 
 use constant HIDE_USERS_THRESHOLD => 200;
 use constant EDIT_FORMS           => [qw(save_edit cancel_edit)];
@@ -161,6 +164,9 @@ async sub initialize ($c) {
 	$c->stash->{fields}          = FIELDS();
 	$c->stash->{fieldProperties} = FIELD_PROPERTIES();
 	$c->stash->{CSVList}         = [];
+
+	# Remove any upload from the upload cache, even if unused.
+	$c->{uploadedClasslist} = $c->getUploadedClasslist if $c->param('action.import.upload');
 
 	return unless $authz->hasPermissions($user, 'access_instructor_tools');
 
@@ -436,13 +442,33 @@ sub add_handler ($c) {
 }
 
 sub import_handler ($c) {
-	my $fileName = $c->param('action.import.source');
-	my $replace  = $c->param('action.import.replace');
+	my $replace = $c->param('action.import.replace');
 
-	unless (defined($fileName) and $fileName =~ /\.lst$/) {
-		$c->addbadmessage($c->maketext('No class list file provided.'));
-		return (0, $c->maketext('No users added.'));
+	my $filePath;
+	if ($c->param('action.import.use_templates_file')) {
+		my $fileName = $c->param('action.import.source');
+		unless (defined($fileName) and $fileName =~ /\.lst$/) {
+			$c->addbadmessage($c->maketext('No class list file provided.'));
+			return (0, $c->maketext('No users added.'));
+		}
+		die "Illegal '/' character in class list file name.\n" if $fileName =~ m|/|;
+		$filePath = $c->ce->{courseDirs}{templates} . "/$fileName";
+		return (
+			0,
+			$c->maketext(
+				'File [_1]/[_2] either does not exist or is not readable.',
+				Mojo::File->new($c->ce->{courseDirs}{templates})->basename,
+				xml_escape($fileName)
+			)
+		) unless -r $filePath;
+	} else {
+		unless ($c->{uploadedClasslist} && $c->{uploadedClasslist}{name} =~ /\.(lst|csv|txt)$/i) {
+			$c->addbadmessage($c->maketext('Please choose a .lst, .csv, or .txt file to upload.'));
+			return (0, $c->maketext('No users added.'));
+		}
+		$filePath = $c->{uploadedClasslist}{file};
 	}
+
 	my $replaceExisting;
 	my @replaceList;
 	if ($replace eq 'any') {
@@ -459,8 +485,8 @@ sub import_handler ($c) {
 		@replaceList     = grep { $c->{userIsEditable}{$_} } (keys %{ $c->{selectedUserIDs} });
 	}
 
-	my ($replaced, $added, $skipped) =
-		$c->importUsersFromCSV($fileName, $replaceExisting, $c->param('fallback_password_source'), @replaceList);
+	my ($replaced, $added, $skipped, $numWithoutUserID) =
+		$c->importUsersFromCSV($filePath, $replaceExisting, $c->param('fallback_password_source'), @replaceList);
 
 	# make new users visible and update records of replaced users
 	for (@$added) {
@@ -476,6 +502,18 @@ sub import_handler ($c) {
 	my $numAdded    = @$added;
 	my $numSkipped  = @$skipped;
 
+	$c->addbadmessage($c->maketext(
+		'[_1] [plural,_1,row was,rows were] skipped because [plural,_1,it has,they have] no login name.',
+		$numWithoutUserID
+	))
+		if $numWithoutUserID;
+
+	return (0,
+		$numWithoutUserID
+		? $c->maketext('No users added.')
+		: $c->maketext('No users were found in the class list file.'))
+		unless $numReplaced || $numAdded || $numSkipped;
+
 	return (
 		1,
 		$c->maketext(
@@ -484,7 +522,7 @@ sub import_handler ($c) {
 			$numReplaced,
 			$numAdded,
 			$numSkipped,
-			join(', ', @$skipped)
+			xml_escape(join(', ', @$skipped))
 		)
 	);
 }
@@ -494,23 +532,40 @@ sub export_handler ($c) {
 	my $dir = $ce->{courseDirs}{templates};
 
 	my $scope  = $c->param('action.export.scope');
-	my $target = $c->param('action.export.target');
-	my $new    = $c->param('action.export.new');
+	my $save   = $c->param('action.export.save_to_templates');
+	my $target = $save ? $c->param('action.export.target') : 'new';
+	my $new    = $c->param('action.export.new') // '';
+
+	my @userIDsToExport = $scope eq 'all' ? @{ $c->{allUserIDs} } : keys %{ $c->{selectedUserIDs} };
+
+	# Default to the user ID for a single selected user, or the course name otherwise.
+	$new = $scope ne 'all' && @userIDsToExport == 1 ? $userIDsToExport[0] : $ce->{courseName} unless $new =~ /\S/;
 
 	#get name of templates directory as it appears in file manager
 	$dir =~ s|.*/||;
 
-	my $fileName;
-	if ($target eq 'new') {
-		$fileName = $new;
-	} else {
-		$fileName = $target;
-	}
-
+	my $fileName = $target eq 'new' ? $new : $target;
 	$fileName .= '.lst' unless $fileName =~ m/\.lst$/;
 
-	my @userIDsToExport = $scope eq 'all' ? @{ $c->{allUserIDs} } : keys %{ $c->{selectedUserIDs} };
-	$c->exportUsersToCSV($fileName, @userIDsToExport);
+	return (0, $c->maketext('Please input a file name to export to that does not contain forward slashes.'))
+		if $fileName =~ m|/|;
+
+	unless ($save) {
+		my $file = tempfile;
+		$c->exportUsersToCSV($file, @userIDsToExport);
+		$c->reply_with_file('text/plain', $file, encode('UTF-8', $fileName =~ s/["\\[:cntrl:]]/_/gr));
+		return (1, '');
+	}
+
+	# Don't overwrite an existing file unless it was explicitly selected as the target.
+	if ($target eq 'new' && -e "$ce->{courseDirs}{templates}/$fileName") {
+		$c->addbadmessage($c->maketext('The file [_1] already exists and was not overwritten.', "$dir/$fileName"));
+		my $baseName = $fileName =~ s/\.lst$//r;
+		my $index    = 2;
+		$fileName = $baseName . '_' . $index++ . '.lst' while -e "$ce->{courseDirs}{templates}/$fileName";
+	}
+
+	$c->exportUsersToCSV("$ce->{courseDirs}{templates}/$fileName", @userIDsToExport);
 
 	return (1, $c->maketext('[_1] [plural,_1,user] exported to file [_2]', scalar @userIDsToExport, "$dir/$fileName"));
 }
@@ -700,14 +755,23 @@ sub menuLabels ($c, $hashRef) {
 	return %result;
 }
 
-sub importUsersFromCSV ($c, $fileName, $replaceExisting, $fallbackPasswordSource, @replaceList) {
+# Move an uploaded class list to a UTF-8 temporary file.
+sub getUploadedClasslist ($c) {
+	my $upload =
+		WeBWorK::Upload->retrieve(split(/\s+/, $c->param('action.import.upload')), $c->ce->{webworkDirs}{uploadCache});
+	my $name = $upload->filename;
+	my $data = Mojo::File->new($upload->filePath)->slurp;
+	$upload->dispose;
+
+	# Spreadsheet programs may not save CSV files as UTF-8.
+	$data = decode('UTF-8', $data) // decode('cp1252', $data) // '';
+
+	return { name => $name, file => tempfile->spew($data, 'UTF-8') };
+}
+
+sub importUsersFromCSV ($c, $filePath, $replaceExisting, $fallbackPasswordSource, @replaceList) {
 	my $ce = $c->ce;
 	my $db = $c->db;
-
-	die $c->maketext(q{Illegal '/' character in input.}) if $fileName =~ m|/|;
-	die $c->maketext('File [_1]/[_2] either does not exist or is not readable.',
-		$ce->{courseDirs}{templates}, $fileName)
-		unless -r "$ce->{courseDirs}{templates}/$fileName";
 
 	my %allUserIDs = map { $_ => 1 } @{ $c->{allUserIDs} };
 
@@ -722,9 +786,10 @@ sub importUsersFromCSV ($c, $fileName, $replaceExisting, $fallbackPasswordSource
 
 	my (@usersToInsert, @passwordsToInsert, @permissionsToInsert,
 		@usersToUpdate, @passwordsToUpdate, @permissionsToUpdate, @skipped, @invalidEmailUsers);
+	my $numWithoutUserID = 0;
 
 	# get list of hashrefs representing lines in classlist file
-	my @classlist = parse_classlist("$ce->{courseDirs}{templates}/$fileName");
+	my @classlist = parse_classlist($filePath);
 
 	# Default status is enrolled -- fetch abbreviation for enrolled
 	my $default_status_abbrev = $ce->{statuses}{Enrolled}{abbrevs}[0];
@@ -733,11 +798,17 @@ sub importUsersFromCSV ($c, $fileName, $replaceExisting, $fallbackPasswordSource
 		my %record  = %$record;
 		my $user_id = $record{user_id};
 
-		unless (WeBWorK::DB::check_user_id($user_id)) {    # try to catch lines with bad characters
+		if ($user_id eq '') {
+			++$numWithoutUserID;
+			next;
+		}
+
+		# Skip invalid user_ids (check_user_id dies on these).
+		unless (eval { WeBWorK::DB::check_user_id($user_id) }) {
 			push @skipped, $user_id;
 			next;
 		}
-		if ($user_id eq $c->authen->{user_id}) {           # don't replace yourself!!
+		if ($user_id eq $c->authen->{user_id}) {    # don't replace yourself!!
 			push @skipped, $user_id;
 			next;
 		}
@@ -824,14 +895,11 @@ sub importUsersFromCSV ($c, $fileName, $replaceExisting, $fallbackPasswordSource
 	$db->PermissionLevel->insert_records(\@permissionsToInsert) if @permissionsToInsert;
 	$db->PermissionLevel->update_records(\@permissionsToUpdate) if @permissionsToUpdate;
 
-	return \@usersToUpdate, \@usersToInsert, \@skipped;
+	return \@usersToUpdate, \@usersToInsert, \@skipped, $numWithoutUserID;
 }
 
-sub exportUsersToCSV ($c, $fileName, @userIDsToExport) {
-	my $ce = $c->ce;
+sub exportUsersToCSV ($c, $filePath, @userIDsToExport) {
 	my $db = $c->db;
-
-	die $c->maketext(q{illegal character in input: '/'}) if $fileName =~ m|/|;
 
 	my @records;
 
@@ -850,7 +918,7 @@ sub exportUsersToCSV ($c, $fileName, @userIDsToExport) {
 		push @records, \%record;
 	}
 
-	write_classlist("$ce->{courseDirs}{templates}/$fileName", @records);
+	write_classlist($filePath, @records);
 
 	return;
 }
