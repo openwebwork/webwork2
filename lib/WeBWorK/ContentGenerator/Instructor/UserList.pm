@@ -508,6 +508,14 @@ sub export_handler ($c) {
 	my $fileName = $target eq 'new' ? $new : $target;
 	$fileName .= '.lst' unless $fileName =~ m/\.lst$/;
 
+	# Don't overwrite an existing file unless it was explicitly selected as the target.
+	if ($target eq 'new' && -e "$ce->{courseDirs}{templates}/$fileName") {
+		$c->addbadmessage($c->maketext('The file [_1] already exists and was not overwritten.', "$dir/$fileName"));
+		my $baseName = $fileName =~ s/\.lst$//r;
+		my $index    = 2;
+		$fileName = $baseName . '_' . $index++ . '.lst' while -e "$ce->{courseDirs}{templates}/$fileName";
+	}
+
 	$c->exportUsersToCSV($fileName, @userIDsToExport);
 
 	return (1, $c->maketext('[_1] [plural,_1,user] exported to file [_2]', scalar @userIDsToExport, "$dir/$fileName"));
