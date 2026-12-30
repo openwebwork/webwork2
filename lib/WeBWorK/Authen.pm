@@ -558,7 +558,11 @@ sub verify_normal_user {
 			if (defined $newPassword && $newPassword ne '') {
 				if ($newPassword eq ($confirmPassword // '')) {
 					my $password = $c->db->getPassword($user_id);
-					if ($password->password && utf8Crypt($newPassword, $password->password) eq $password->password) {
+					# DES crypt hashes only use the first 8 characters, so they can't be reliably compared.
+					if ($password->password
+						&& $password->password =~ /^\$/
+						&& utf8Crypt($newPassword, $password->password) eq $password->password)
+					{
 						$c->stash(
 							authen_error => $c->maketext(
 								'Your new password must be different from your current password. '
@@ -787,6 +791,14 @@ sub checkPassword {
 		# non-space character.
 		if ($possibleClearPassword =~ /\S/ && $dbPassword =~ /\S/ && $possibleCryptPassword eq $Password->password) {
 			$self->write_log_entry("AUTH WWDB: password accepted");
+
+			# Require a password reset for passwords hashed with DES crypt (used before 2014).
+			if ($dbPassword !~ /^\$/ && !$Password->must_reset_password) {
+				$Password->must_reset_password(1);
+				eval { $db->putPassword($Password) };
+				$self->write_log_entry('AUTH WWDB: password reset required for outdated password hash') unless $@;
+			}
+
 			return 1;
 		} else {
 			if ($self->can("site_checkPassword")) {
